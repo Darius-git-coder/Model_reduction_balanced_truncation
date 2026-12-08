@@ -4,8 +4,8 @@ import matplotlib
 import matplotlib.pyplot as plt
 import numpy as np
 import scipy.sparse as sp
-from scipy.linalg import solve_continuous_lyapunov,eigh, qr, svd
-from scipy.sparse.linalg import spsolve
+from scipy.linalg import solve_continuous_lyapunov,eigh, qr, svd, solve
+from scipy.sparse.linalg import spsolve, splu
 
 def balancing(A,B,C,trunctol):
     """
@@ -79,27 +79,55 @@ def lyapunov_gramians(A, B, C):
     return P, Q
 
 def hinf_norm(A, B, C, n_sample_points):
-    """
-    This function computes a numerical approximation to the H-infinity norm of
-    the dynamical system [A,B,C,D] and its associated transfer function
-    G(s)=C (sI-A)^{-1}B + D. For this, it replaces the continuous maximum
-    problem ||G||_{Hinf}=sup_{iR} |G(s)|_2 by a maximization over two
-    (logarithmically!) spaced intervals 1i[-10^5,-10^{-5}],1i[10^{-5},10^5] along
-    the imaginary axis each consisting of 'n_sampling_points' points.
+    """Approximate ||G||_Hinf for G(s) = C (sI - A)^(-1) B, with D = 0.
 
-    :param A: system matrix, given as array of float64 or sparse csr_matrix
-    :param B: input matrix, given as array of float64 or sparse csr_matrix
-    :param C: output matrix, given as array of float64 or sparse csr_matrix
-    :param n_sample_points: number of discrete (logarithmically spaced) grid points
-    for maximization
-    :return: (approximate) H-inifinity norm of [A,B,C,D]
-    """
+    A must be Hurwitz (all eigenvalues have strictly negative real parts);
+    stability is assumed, not checked here. A, B and C must be finite 2D
+    arrays or sparse matrices of shapes (n, n), (n, m) and (p, n).
 
-    # add your code here
-    #
-    #
-    #
-    #
+    Sample n_sample_points logarithmically spaced frequencies on each of
+    [-1e5, -1e-5] and [1e-5, 1e5] and maximize the largest singular value
+    of G(i*omega). For real matrices, conjugate symmetry makes both sides
+    identical, so only the positive frequencies need to be evaluated.
+
+    Return a float. This is a sampled lower estimate, not a certified norm:
+    zero frequency, peaks between samples and frequencies outside the
+    specified intervals are not included. No explicit matrix inverse is used.
+    """
+    if (isinstance(n_sample_points, (bool, np.bool_))
+            or not isinstance(n_sample_points, (int, np.integer))
+            or n_sample_points <= 0):
+        raise ValueError("n_sample_points must be a positive integer")
+
+    A = sp.csc_matrix(A) if sp.issparse(A) else np.asarray(A)
+    B = B.toarray() if sp.issparse(B) else np.asarray(B)
+    C = C.toarray() if sp.issparse(C) else np.asarray(C)
+    if (A.ndim != 2 or A.shape[0] != A.shape[1]
+            or B.ndim != 2 or C.ndim != 2
+            or B.shape[0] != A.shape[0] or C.shape[1] != A.shape[0]):
+        raise ValueError("expected A (n, n), B (n, m), and C (p, n)")
+    A_values = A.data if sp.issparse(A) else A
+    if not all(np.all(np.isfinite(values)) for values in (A_values, B, C)):
+        raise ValueError("A, B, and C must contain only finite entries")
+    if A.shape[0] == 0 or B.shape[1] == 0 or C.shape[0] == 0:
+        return 0.0
+
+    frequencies = np.logspace(-5, 5, n_sample_points)
+    if any(np.iscomplexobj(values) for values in (A_values, B, C)):
+        frequencies = np.concatenate((-frequencies[::-1], frequencies))
+
+    sparse = sp.issparse(A)
+    identity = (sp.eye(A.shape[0], format="csc") if sparse
+                else np.eye(A.shape[0]))
+    hinf = 0.0
+    for omega in frequencies:
+        # Solve (i*omega*I - A) X = B for all input columns at once.
+        shifted = 1j * omega * identity - A
+        X = (splu(shifted).solve(B) if sparse
+             else solve(shifted, B, check_finite=False))
+        response = C @ X
+        gain = svd(response, compute_uv=False, check_finite=False)[0]
+        hinf = max(hinf, float(gain))
     return hinf
 
 def implicit_euler(A, B, tf, u, x0, n_time_steps):

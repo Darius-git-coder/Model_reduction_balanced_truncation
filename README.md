@@ -68,8 +68,8 @@ Er prüft zusätzlich das tatsächlich gezeichnete Bild sowie Abspielen und Paus
 in einer isolierten Headless-Sitzung und speichert einen Screenshot neben der HTML-Datei.
 
 `pulse` setzt `u=10` für `t<0.2*tf` und danach `u=0`: Das Feld klingt anschließend ab.
-Die Vorlage `hinf_norm` ist noch offen; `bt_in_action.py`
-kann erst nach deren Ergänzung vollständig ausgeführt werden.
+`helpers.hinf_norm(A, B, C, n_sample_points)` ist implementiert und wird
+von `bt_in_action.py` zur Bewertung der Reduktionsfehler verwendet.
 
 ## Schritt 2: Gramians für die Balancierung
 
@@ -102,6 +102,31 @@ Dann lauten die Projektionen `Ab = T @ A @ T_tilde`, `Bb = T @ B` und
 keine gewöhnliche Matrixinverse; `T @ T_tilde = I` gilt im behaltenen Raum.
 
 Prüfen: `python -m unittest test_gramians.py test_balancing.py test_simulation.py test_comparison.py`.
+
+### H-Unendlich-Norm durch Frequenzabtastung
+
+```python
+from helpers import fdm_2d_poisson, hinf_norm
+
+A, B, C, *_ = fdm_2d_poisson(5)
+gain = hinf_norm(A, B, C, n_sample_points=1000)
+```
+
+Die Funktion setzt ein stabiles kontinuierliches System und `D=0` voraus;
+sie prüft die Stabilität nicht selbst. Sie berechnet den größten Singulärwert
+von `C @ solve(1j*omega*I - A, B)` auf logarithmischen Frequenzrastern in
+`[-1e5, -1e-5]` und `[1e-5, 1e5]` mit jeweils `n_sample_points` Punkten.
+Bei reellen Matrizen genügt wegen der konjugierten Symmetrie das positive
+Raster. Dichte und dünnbesetzte Matrizen werden unterstützt; die linearen
+Systeme werden ohne explizite Inverse gelöst.
+
+Das Maximum ist eine untere Näherung der H-Unendlich-Norm, keine zertifizierte
+Fehlerabschätzung: Nullfrequenz, Frequenzen außerhalb des Bereichs und Spitzen
+zwischen den Punkten können fehlen. Für den BT-Fehler wird die Funktion auf
+das Fehlersystem mit `Ae=block_diag(A, Ar)`, `Be=vstack([B, Br])` und
+`Ce=hstack([C, -Cr])` angewendet, wie in `bt_in_action.py`.
+
+Prüfen: `python -m unittest test_hinf_norm.py`.
 
 ## Schritt 3: Grobe FDM und Balanced Truncation vergleichen
 
