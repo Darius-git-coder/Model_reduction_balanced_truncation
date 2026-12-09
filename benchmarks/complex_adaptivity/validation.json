@@ -1,0 +1,42 @@
+{
+  "validation_points": 5172,
+  "baseline_points": 2590,
+  "checks": [
+    {
+      "method": "BT",
+      "mode": "fixed",
+      "setting": 0.01,
+      "error_peak_rms": 0.009706941062094628,
+      "error_energy": 0.004636357945430814,
+      "error_max_absolute": 0.05817674487641811,
+      "relative_change": 9.06798885980109e-07
+    },
+    {
+      "method": "BT",
+      "mode": "adaptive_dyadic",
+      "setting": 0.01,
+      "error_peak_rms": 0.008576955327491363,
+      "error_energy": 0.016105740328090947,
+      "error_max_absolute": 0.03227672494103784,
+      "relative_change": 0.0
+    },
+    {
+      "method": "FDM",
+      "mode": "fixed",
+      "setting": 0.01,
+      "error_peak_rms": 0.009707177611238866,
+      "error_energy": 0.004634375860041627,
+      "error_max_absolute": 0.05827917141284056,
+      "relative_change": 0.0
+    },
+    {
+      "method": "FDM",
+      "mode": "adaptive_dyadic",
+      "setting": 0.01,
+      "error_peak_rms": 0.00857686662687949,
+      "error_energy": 0.016105254162388248,
+      "error_max_absolute": 0.03228622770881362,
+      "relative_change": 0.0
+    }
+  ]
+}

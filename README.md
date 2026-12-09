@@ -192,3 +192,93 @@ BT-Restsummenschranke gesteuert. Die unabhängige Sinusreihenreferenz validiert
 erst danach. Adaptive Zeitversuche zählen akzeptierte und verworfene Schritte,
 lineare Lösungen und Faktorisierungen direkt. Die ausgewiesenen FLOPs sind ein
 erläutertes Strukturmodell, keine Hardware-Counter.
+
+## Zusatzversuch: heterogene Wärmeleitung mit kurzen Impulsen
+
+`complex_adaptivity.py` untersucht ein anspruchsvolleres lineares 2D-System:
+961 Zustände auf einem 31×31-Gitter, vier lokale Gaußquellen, anisotrope
+Wärmeleitung mit einem Materialwechsel um Faktor zehn und örtlich variable
+Wärmeverluste. Fünf Heiz-/Kühlimpulse dauern zwischen 0,005 und 0,4
+Zeiteinheiten; simuliert wird bis 40. Das Verhältnis der größten zur kleinsten
+Eigenwertbetragszahl liegt bei etwa 919.
+
+Verglichen werden drei Varianten desselben impliziten Euler-Verfahrens:
+
+- feste maximale Schrittweite, mit zusätzlichen Endpunkten an Eingangssprüngen;
+- frei adaptive Schrittweite mit Schrittverdopplung;
+- adaptive Schrittweiten aus `0.01 * 2**k`, damit der vorhandene Cache
+  LU-Zerlegungen wiederverwenden kann.
+
+Alle Verfahren kennen dieselben Schaltzeiten. Der adaptive Regler kontrolliert
+die räumliche RMS-Norm des Fehlers zwischen einem vollen und zwei halben
+Schritten. Akzeptiert werden die beiden halben Schritte ohne Extrapolation;
+das Verfahren bleibt erster Ordnung. Für BT wird dieselbe physikalische Norm
+über einen QR-Faktor der Rücktransformation ausgewertet. Das vermeidet die
+vollständige Feldrekonstruktion bei jeder Reglerentscheidung.
+
+Der BT-Rang wird vorab über die numerische Hankel-Restsummenschranke gewählt.
+Das absolute Reduktionsbudget in der räumlich gewichteten L2-Raum-Zeit-Norm
+beträgt 0,001; es ergibt sich `r=32`. Dieser Rang bleibt in allen BT-Zeitversuchen
+gleich. Es findet kein Rang- oder Basiswechsel während der Simulation statt.
+
+Die Referenz löst die modalen Gleichungen jedes konstanten Eingangsintervalls
+analytisch. Der primäre Prüffehler ist
+`max_t RMS_x(x_num-x_ref) / max_t RMS_x(x_ref)` auf 2.590 gemeinsamen Zeiten.
+Für BT werden der Gesamtfehler zur zeitlich exakten FDM und der reine Zeitfehler
+zum eigenen zeitlich exakten BT-Modell getrennt erfasst. Eine verdichtete
+Auswertung auf 5.172 Zeiten bestätigt die Vergleichspunkte bei rund 1% Fehler.
+Der PDE-Raumfehler ist nicht Teil dieser Aussage. Der reine BT-Reduktionsfehler
+liegt in der primären Norm bei etwa 0,025%.
+
+Gemessene Mediane nach Aufwärmen, drei Wiederholungen, ein BLAS-Thread:
+
+| Modell | Zeitstrategie | Laufzeit inklusive gemeinsamer Feldausgabe | Primärer Fehler |
+| --- | --- | ---: | ---: |
+| FDM, 961 Zustände | fest, dt=0,01 | 0,753 s | 0,971% |
+| FDM, 961 Zustände | adaptiv mit LU-Wiederverwendung, rtol=0,01 | 0,408 s | 0,858% |
+| BT, 32 Zustände | fest, dt=0,01 | 0,0589 s | 0,971% |
+| BT, 32 Zustände | adaptiv mit LU-Wiederverwendung, rtol=0,01 | 0,0326 s | 0,858% |
+
+Hier spart die adaptive Variante ungefähr 45% Laufzeit bei etwas kleinerem
+Spitzenfehler. Bei BT sinkt die Zahl linearer Lösungen von 4.002 auf 696, obwohl
+die Fehlerschätzung und verworfene Versuche mitgezählt werden; die Zahl der
+LU-Zerlegungen steigt von 9 auf 51. Die frei adaptive BT-Variante benötigt bei
+derselben lokalen Toleranz 340 Zerlegungen; für FDM überwiegt deren Aufwand.
+Die zweite adaptive Variante ändert also neben der Schrittwahl auch die
+Möglichkeit, bereits berechnete Faktoren wiederzuverwenden.
+
+Dieser Vorteil hängt von der Fehlernorm ab: Der relative integrierte
+Raum-Zeit-L2-Fehler steigt bei diesen Vergleichspunkten von etwa 0,463% auf
+1,61%. Für ein Ziel von 0,5% in dieser integrierten Norm benötigen wir bei der
+adaptiven Variante `rtol=0.001`: FDM erreicht dann 0,489% bei 0,801 s, BT 0,489%
+bei 0,0709 s. Die festen Schritte oben erfüllen dieses Ziel bereits bei
+0,753 s beziehungsweise 0,0589 s. Unter diesem Zielkriterium sind die festen
+Schritte in den gemessenen Varianten schneller. Der Work-Precision-Plot zeigt
+deshalb beide Normen; der Gewinn beim Spitzenfehler wird nicht als allgemeiner
+Gewinn in jeder Fehlernorm ausgegeben.
+
+Diese Zeiten enthalten Zustandsintegration, Speicherung, Interpolation und
+Ausgabe des vollständigen Feldes auf den gemeinsamen Prüfzeiten. Der BT-Aufbau
+dauert zusätzlich rund zehn Sekunden und ist für beide BT-Zeitstrategien
+derselbe. Referenzberechnung, Fehlerauswertung und Plotten sind ausgeschlossen.
+Das ist ein Versuch mit bekannter, stark wechselnder zeitlicher Beanspruchung,
+keine allgemeine Beschleunigungsgarantie für adaptive Verfahren.
+
+- [Laufzeit gegen Fehler und Schrittweiten](benchmarks/complex_adaptivity/work_precision.png)
+- [Zeitliche Krümmung und gewählte Schritte](benchmarks/complex_adaptivity/curvature_and_steps.png)
+- [Gemeinsame Errormaps und Fehler über der Zeit](benchmarks/complex_adaptivity/error_maps.png)
+- [System, Hankel-Werte und Arbeitszähler](benchmarks/complex_adaptivity/system_and_work.png)
+- [CSV-Messwerte](benchmarks/complex_adaptivity/results.csv),
+  [Rohzeiten und Umgebung](benchmarks/complex_adaptivity/measurements.json),
+  [dichtere Fehlerprüfung](benchmarks/complex_adaptivity/validation.json).
+
+```bash
+python -m pip install -r report/requirements.txt
+OPENBLAS_NUM_THREADS=1 python complex_adaptivity.py
+python -m unittest test_complex_adaptivity.py
+```
+
+Neue Ergebnisse entstehen in `outputs/complex_adaptivity/`. Die veröffentlichten
+Messdateien und Abbildungen unter `benchmarks/` gehören zum Lauf vom 8. Dezember
+2026; sie werden durch einen neuen Lauf nicht überschrieben. Die Zusatzversuche
+sind eigenständige Ergänzungen zum oben verlinkten PDF-Bericht.

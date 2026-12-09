@@ -1,0 +1,24 @@
+{
+  "numerical_tests": 35,
+  "independent_reference_test": "Segmentwise DOP853",
+  "dense_time_validation_points": 5172,
+  "original_time_validation_points": 2590,
+  "reference_is_time_exact_for_discrete_model": true,
+  "pde_spatial_error_included": false,
+  "plot_groups": 4,
+  "hashes": {
+    "complex_adaptivity.py": "0d8dae7964d4fd0a3132fabb149f7fb77f0cfed908b48c0a17672b2034c36932",
+    "test_complex_adaptivity.py": "6ee2789df33426c6214a0e80bc14edf9b7740d744a26281c0e4de902640238b9",
+    "benchmarks/complex_adaptivity/curvature_and_steps.pdf": "f742e35872f79d1edcb80360aa258abe102d83d51f33ce364cbef87ef9a2d573",
+    "benchmarks/complex_adaptivity/curvature_and_steps.png": "6158bc13d10f33af435673bc510416012a95a89fcf6a9796723fb3ef3678417e",
+    "benchmarks/complex_adaptivity/error_maps.pdf": "5078dfec754b28d9f21de8120a627923d10d8323dcebe191a019ad9c23d4fa98",
+    "benchmarks/complex_adaptivity/error_maps.png": "5f8500026d0a727badca2cbe0981a142317200b0db6fdabddc25066d843ff839",
+    "benchmarks/complex_adaptivity/measurements.json": "640815f41c7ed480215b1d98b2dcffc48933c5ba5b72d1153446c51883622585",
+    "benchmarks/complex_adaptivity/results.csv": "08295ab6b487c5d0fe7f3dc1b23dae6d065bf04bd0a5a26c686e0c134619343d",
+    "benchmarks/complex_adaptivity/system_and_work.pdf": "45510dc786db7ab18b32171dc107979e87e580465fdf2e7cef7007934572cc84",
+    "benchmarks/complex_adaptivity/system_and_work.png": "fc6d5f169f9860e3054b3816c8108ffd2df6c58b57498b8c4e47171287632c65",
+    "benchmarks/complex_adaptivity/validation.json": "3f8d1d44346c2c73e101ffb4f24e2d9b6eb83b5f72e22ae32e85b4caafa2b7a8",
+    "benchmarks/complex_adaptivity/work_precision.pdf": "712153dacb55c21e4ace092d5de0fd057aee5d8b1c7cbbd67a5bfd6e6cc34a17",
+    "benchmarks/complex_adaptivity/work_precision.png": "6d8ec58062091a252efacbc9a92a88d9b94c0c5596cfa69feb98e8d08443ce8c"
+  }
+}
